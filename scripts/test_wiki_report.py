@@ -1,11 +1,16 @@
 #!/usr/bin/env python3
 import contextlib
 import io
+import json
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 import wiki_report
+
+HOOK = Path(__file__).with_name("wiki_hook.py")
 
 HOME = """Intro.
 
@@ -121,6 +126,111 @@ class WikiReportTest(unittest.TestCase):
 
     def test_page_names_drop_characters_the_wiki_rejects(self):
         self.assertEqual(wiki_report.page_name('AI: "Agents" / Tools?'), "AI-Agents-Tools")
+
+
+class CheckTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.wiki = Path(self.tmp.name)
+        (self.wiki / "Home.md").write_text(HOME)
+        (self.wiki / "body.md").write_text(BODY)
+        with contextlib.redirect_stdout(io.StringIO()):
+            wiki_report.main(["report", "--wiki", str(self.wiki), "--topic", "Agent Skills", "--tool", "Claude Code",
+                              "--model", "claude-opus-5-5", "--prompt", "Q?", "--summary", "S.",
+                              "--body", str(self.wiki / "body.md"), "--date", "2026-12-15"])
+        (self.wiki / "body.md").unlink()
+        self.report = self.wiki / "Agent-Skills-Report-Dec-2026.md"
+        # A fresh report lists its sources as No with no note; give them notes as the skill does.
+        self.report.write_text(self.report.read_text().replace("| No | |", "| No | Page gone |"))
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def edit(self, page, old, new):
+        path = self.wiki / page
+        self.assertIn(old, path.read_text())
+        path.write_text(path.read_text().replace(old, new))
+
+    def problems(self):
+        return "\n".join(wiki_report.check_wiki(self.wiki))
+
+    def test_pages_the_script_writes_pass(self):
+        self.assertEqual(self.problems(), "")
+
+    def test_unchecked_source_needs_a_note(self):
+        self.edit(self.report.name, "| No | Page gone |", "| No | |")
+        self.assertIn("marked No with no note", self.problems())
+
+    def test_frontmatter_full_wiki_links_and_missing_pages_are_flagged(self):
+        self.edit("Agent-Skills.md", "Newest first.", "Newest first. [x](https://github.com/a/b/wiki/Home) [y](Nope.md)")
+        (self.wiki / "Extra.md").write_text("---\ntitle: x\n---\n")
+        found = self.problems()
+        self.assertIn("Agent-Skills.md: links to a wiki page by full URL", found)
+        self.assertIn("Agent-Skills.md: links to Nope.md, which doesn't exist", found)
+        self.assertIn("Extra.md: starts with YAML frontmatter", found)
+
+    def test_angle_placeholders_flagged_only_outside_code(self):
+        self.edit("Agent-Skills.md", "Newest first.", "Newest first. `<ok>` and <placeholder>")
+        found = self.problems()
+        self.assertIn("<placeholder>", found)
+        self.assertNotIn("<ok>", found)
+
+    def test_report_infobox_and_status_rules(self):
+        self.edit(self.report.name, "| **Model** | `claude-opus-5-5` |", "| **Model** | `Claude Opus` |")
+        self.edit(self.report.name, "| **Status** | Unreviewed |", "| **Status** | Verified |")
+        found = self.problems()
+        self.assertIn("is not an exact model ID", found)
+        self.assertIn("Verified needs a reviewer", found)
+        self.assertIn("Status is Verified but Agent-Skills.md lists it as Unreviewed", found)
+
+    def test_report_missing_from_topic_and_topic_missing_from_home(self):
+        self.edit("Agent-Skills.md", "[Agent Skills Report Dec 2026](Agent-Skills-Report-Dec-2026.md)", "Gone")
+        self.edit("Home.md", "- [Agent Skills](Agent-Skills.md)", "")
+        found = self.problems()
+        self.assertIn("not listed in the Reports table on Agent-Skills.md", found)
+        self.assertIn("Agent-Skills.md: topic is not listed under Topics on Home.md", found)
+
+    def test_templates_may_link_to_example_pages(self):
+        (self.wiki / "Template-Topic.md").write_text("[x](Topic-Name.md) <placeholder>")
+        self.assertEqual(self.problems(), "")
+
+
+class HookTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.repo = Path(self.tmp.name)
+        self.git("init", "-q", "-b", "main")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def git(self, *args):
+        subprocess.run(["git", "-C", str(self.repo), "-c", "user.name=T", "-c", "user.email=t@example.com", *args],
+                       check=True, capture_output=True)
+
+    def hook(self):
+        r = subprocess.run([sys.executable, "-B", str(HOOK)], input=json.dumps({"cwd": str(self.repo)}),
+                           capture_output=True, text=True, check=True)
+        return json.loads(r.stdout) if r.stdout.strip() else None
+
+    def test_silent_in_a_repo_without_a_research_wiki(self):
+        (self.repo / "README.md").write_text("hi")
+        self.assertIsNone(self.hook())
+
+    def test_silent_when_wiki_has_no_changes(self):
+        (self.repo / "wiki").mkdir()
+        (self.repo / "wiki" / "Home.md").write_text(HOME.replace("Topic template](Template-Topic)", "x](Nope.md)"))
+        self.git("add", "-A")
+        self.git("commit", "-qm", "init")
+        self.assertIsNone(self.hook())
+
+    def test_blocks_once_on_problems_in_changed_pages(self):
+        (self.repo / "wiki").mkdir()
+        (self.repo / "wiki" / "Home.md").write_text(HOME + "\n[broken](Nope.md)\n")
+        out = self.hook()
+        self.assertEqual(out["decision"], "block")
+        self.assertIn("Nope.md, which doesn't exist", out["reason"])
+        self.assertIsNone(self.hook())
 
 
 if __name__ == "__main__":

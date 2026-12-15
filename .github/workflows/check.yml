@@ -1,0 +1,19 @@
+name: Check
+
+on:
+  pull_request:
+    paths: [wiki/**, scripts/**]
+  push:
+    branches: [main]
+    paths: [wiki/**, scripts/**]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: python3 scripts/test_wiki_report.py
+      - run: python3 scripts/wiki_report.py check --wiki wiki

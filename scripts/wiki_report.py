@@ -35,8 +35,12 @@ def cell(text):
     return text.replace("|", "\\|").replace("\n", " ")
 
 
+def valid_model(model):
+    return model == "None" or bool(model) and not re.search(r"\s", model)
+
+
 def check_model(model):
-    if model != "None" and (not model or re.search(r"\s", model)):
+    if not valid_model(model):
         sys.exit(f"--model must be an exact model ID such as claude-opus-5-5, or None; got {model!r}")
 
 
@@ -166,6 +170,113 @@ def topic(args):
     print(f"wrote {path.name}")
 
 
+INFOBOX_ROWS = ("Topic", "Date", "Tool", "Model", "Status", "Reviewed by")
+REPORT_SECTIONS = ("Prompt", "Summary", "Report", "Sources", "Review notes")
+FULL_WIKI_LINK = re.compile(r"\]\(https://github\.com/[^/)]+/[^/)]+/wiki/")
+PLACEHOLDER = re.compile(r"<[A-Za-z][^<>\n]*>")
+
+
+def prose_lines(text):
+    """Lines outside code fences, with inline code spans removed."""
+    fenced = False
+    for line in text.splitlines():
+        if FENCE.match(line):
+            fenced = not fenced
+        elif not fenced:
+            yield re.sub(r"`[^`]*`", "", line)
+
+
+def infobox(text):
+    rows = {}
+    for line in text.splitlines():
+        m = re.match(r"^\| \*\*(.+?)\*\* \| (.*) \|$", line)
+        if m:
+            rows[m.group(1)] = m.group(2).strip()
+        elif rows and not line.startswith("|"):
+            break
+    return rows
+
+
+def table_rows(text, header):
+    lines = text.splitlines()
+    if header not in lines:
+        return []
+    out = []
+    for line in lines[lines.index(header) + 2:]:
+        if not line.startswith("|"):
+            break
+        out.append([c.strip() for c in re.split(r"(?<!\\)\|", line)[1:-1]])
+    return out
+
+
+def check_wiki(wiki):
+    """Problems that would break the wiki or its rules, as 'Page.md: message' strings."""
+    wiki, problems = Path(wiki), []
+    pages = {p.name: p.read_text() for p in sorted(wiki.glob("*.md"))}
+    home = pages.get("Home.md", "")
+    if "## Topics" not in home:
+        problems.append("Home.md: missing the '## Topics' section")
+
+    for name, text in pages.items():
+        if text.startswith("---\n"):
+            problems.append(f"{name}: starts with YAML frontmatter, which the wiki shows as text")
+        if name.startswith("Template-"):
+            continue
+        for line in prose_lines(text):
+            if FULL_WIKI_LINK.search(line):
+                problems.append(f"{name}: links to a wiki page by full URL; link it as Page-Name.md")
+            for m in PLACEHOLDER.finditer(line):
+                problems.append(f"{name}: {m.group(0)} is read as an HTML tag and disappears; wrap it in backticks")
+            for m in PAGE_LINK.finditer(line):
+                if f"{m.group(1)}.md" not in pages:
+                    problems.append(f"{name}: links to {m.group(1)}.md, which doesn't exist")
+
+        if text.startswith("| Field | Value |"):
+            problems += check_report(name, text, pages)
+        elif REPORTS_HEADER in text and name != "Home.md" and f"({name})" not in home:
+            problems.append(f"{name}: topic is not listed under Topics on Home.md")
+    return list(dict.fromkeys(problems))
+
+
+def check_report(name, text, pages):
+    problems, box = [], infobox(text)
+    for row in INFOBOX_ROWS:
+        if not box.get(row):
+            problems.append(f"{name}: infobox has no {row} row")
+    for section in REPORT_SECTIONS:
+        if f"\n## {section}\n" not in text:
+            problems.append(f"{name}: missing the '## {section}' section")
+    model = box.get("Model", "").strip("`")
+    if "Model" in box and not valid_model(model):
+        problems.append(f"{name}: Model {model!r} is not an exact model ID")
+    status = box.get("Status")
+    if status and status not in ("Unreviewed", "Verified"):
+        problems.append(f"{name}: Status must be Unreviewed or Verified, not {status!r}")
+    if status == "Verified" and box.get("Reviewed by") in (None, "", "None yet"):
+        problems.append(f"{name}: Verified needs a reviewer in Reviewed by")
+    for row in table_rows(text, "| Source | Checked | Notes |"):
+        if len(row) == 3 and row[1] == "No" and not row[2]:
+            problems.append(f"{name}: source {row[0]} is marked No with no note; open it and say what's wrong")
+
+    topic = re.search(r"\]\(([^)]+\.md)\)", box.get("Topic", ""))
+    if topic and topic.group(1) in pages:
+        rows = [r for r in table_rows(pages[topic.group(1)], REPORTS_HEADER) if f"({name})" in r[1]]
+        if not rows:
+            problems.append(f"{name}: not listed in the Reports table on {topic.group(1)}")
+        elif status and rows[0][-1] != status:
+            problems.append(f"{name}: Status is {status} but {topic.group(1)} lists it as {rows[0][-1]}")
+    return problems
+
+
+def check(args):
+    problems = check_wiki(args.wiki)
+    for p in problems:
+        print(p)
+    if problems:
+        sys.exit(1)
+    print("wiki ok")
+
+
 def wiki_links(text, base_url):
     # GitHub renders a short wiki link as "wiki/Page", which breaks on every page but the wiki's front page.
     out, fenced = [], False
@@ -220,6 +331,9 @@ def main(argv=None):
     for flag in ("--wiki", "--dest", "--base-url"):
         e.add_argument(flag, required=True)
     e.set_defaults(func=export)
+    c = sub.add_parser("check")
+    c.add_argument("--wiki", required=True)
+    c.set_defaults(func=check)
     args = p.parse_args(argv)
     args.func(args)
 

@@ -27,13 +27,22 @@ git clone git@github.com:allegedlyskilled/research.git ~/.claude/skills/research
 
 Then ask it to research something and add it to the wiki, or hand it research you already have. It asks before pushing anything.
 
+## Checks
+
+`python3 scripts/wiki_report.py check --wiki wiki` catches what would break the wiki or its rules: broken page links, full wiki URLs, frontmatter, `<placeholders>` that render as nothing, report pages missing an infobox row or section, model names that aren't model IDs, sources marked No without a note, and reports whose Status doesn't match their topic's table. It runs in three places:
+
+- **Pull requests:** the [Check](.github/workflows/check.yml) workflow runs it with the tests, so it covers contributors who don't use Claude Code.
+- **Claude Code:** the plugin's Stop hook runs it when Claude finishes with unpushed changes in `wiki/`, and sends Claude back to fix what it finds. It stays quiet in other repos and raises the same problems only once. The hook comes with the plugin install, not the skill-folder install.
+- **The skill** runs it before committing.
+
 ## Your own wiki
 
 Fork the repo. Forks don't copy the wiki, so enable the wiki in the fork's settings, save any first page in the wiki tab, turn on Actions and run **Sync wiki** once. After that your fork publishes `wiki/` to its own wiki, with links pointing there.
 
 ## Scripts
 
-- `scripts/wiki_report.py`: writes report and topic pages into `wiki/`, and `export` mirrors the folder into a wiki clone with full-URL links. Run it with `--help` for the options.
+- `scripts/wiki_report.py`: writes report and topic pages into `wiki/`, `check` lints the folder, and `export` mirrors it into a wiki clone with full-URL links. Run it with `--help` for the options.
+- `scripts/wiki_hook.py`: the Stop hook.
 - `scripts/test_wiki_report.py`: the tests. Run with `python3 scripts/test_wiki_report.py`.
 
 ## License
