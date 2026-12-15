@@ -1,24 +1,25 @@
 #!/usr/bin/env bash
 set -eu
-rm -rf wiki notes
-mkdir -p wiki notes
-cd wiki
-git init -q -b master .
+rm -rf repo notes
+mkdir -p repo/wiki notes
+cd repo
+git init -q -b main .
 git config user.name "Nick P"; git config user.email "nick@example.com"
-cat > Home.md <<'MD'
+cat > wiki/Home.md <<'MD'
 A wiki of research on AI: tools, models, agents and methods.
 
 ## Topics
 
-*No topics yet. Start one from the [Topic template](Template-Topic).*
+*No topics yet. Start one from the [Topic template](Template-Topic.md).*
 
 ## How it's organised
 
 - **Topic pages** are curated by people and kept current.
 - **Reports** are single research results, dated and never edited after they are published.
 MD
-printf '**[Home](Home)**\n' > _Sidebar.md
-git add -A; git commit -qm "Initial Home page"
+printf '**[Home](Home.md)**\n' > wiki/_Sidebar.md
+printf '# research\n\nPages live in wiki/ and sync to the GitHub wiki on merge.\n' > README.md
+git add -A; git commit -qm "Initial commit"
 cd ..
 cat > notes/vector-db-research.md <<'MD'
 # Vector databases for small teams
