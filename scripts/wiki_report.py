@@ -18,6 +18,8 @@ LINK = re.compile(r"\[([^\]]+)\]\((https?://[^)\s]+)\)|(https?://[^\s)>\]]+)")
 FENCE = re.compile(r"^\s*(```|~~~)")
 HEADING = re.compile(r"^(#{1,6})(\s)")
 REPORTS_HEADER = "| Date | Report | Tool | Model | Status |"
+# GitHub renders a relative wiki link as "wiki/Page", which breaks on every page but the wiki's front page.
+WIKI_URL = "https://github.com/allegedlyskilled/research/wiki/"
 
 
 def page_name(title):
@@ -100,7 +102,7 @@ def add_to_home(wiki, name):
     if not m:
         sys.exit("Home.md has no '## Topics' section")
     items = [l for l in m.group(2).splitlines() if l.startswith("- ")]
-    entry = f"- [{name}]({page_name(name)})"
+    entry = f"- [{name}]({WIKI_URL}{page_name(name)})"
     if entry not in items:
         items.append(entry)
     items.sort(key=str.lower)
@@ -134,7 +136,7 @@ def report(args):
     prompt = "\n".join(f"> {l}" if l else ">" for l in args.prompt.strip().splitlines())
     page = (
         "| Field | Value |\n|---|---|\n"
-        f"| **Topic** | [{cell(args.topic)}]({page_name(args.topic)}) |\n"
+        f"| **Topic** | [{cell(args.topic)}]({WIKI_URL}{page_name(args.topic)}) |\n"
         f"| **Date** | {date.isoformat()} |\n"
         f"| **Tool** | {cell(args.tool)} |\n"
         f"| **Model** | `{cell(args.model)}` |\n"
@@ -149,7 +151,7 @@ def report(args):
     (wiki / f"{name}.md").write_text(page)
 
     topic = ensure_topic(wiki, args.topic)
-    add_report_row(topic, f"| {date.isoformat()} | [{title}]({name}) | {cell(args.tool)} | `{cell(args.model)}` | Unreviewed |")
+    add_report_row(topic, f"| {date.isoformat()} | [{title}]({WIKI_URL}{name}) | {cell(args.tool)} | `{cell(args.model)}` | Unreviewed |")
     print(f"wrote {name}.md, updated {topic.name}")
 
 

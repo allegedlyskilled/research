@@ -68,9 +68,9 @@ class WikiReportTest(unittest.TestCase):
     def test_report_creates_topic_lists_it_on_home_and_adds_row(self):
         self.report()
         topic = (self.wiki / "Agent-Skills.md").read_text()
-        self.assertIn("| 2026-12-15 | [Agent Skills Report Dec 2026](Agent-Skills-Report-Dec-2026) |", topic)
+        self.assertIn("| 2026-12-15 | [Agent Skills Report Dec 2026](https://github.com/allegedlyskilled/research/wiki/Agent-Skills-Report-Dec-2026) |", topic)
         home = (self.wiki / "Home.md").read_text()
-        self.assertIn("## Topics\n\n- [Agent Skills](Agent-Skills)\n\n## How it's organised", home)
+        self.assertIn("## Topics\n\n- [Agent Skills](https://github.com/allegedlyskilled/research/wiki/Agent-Skills)\n\n## How it's organised", home)
         self.assertNotIn("No topics yet", home)
 
     def test_second_report_same_month_gets_suffix_and_goes_first(self):

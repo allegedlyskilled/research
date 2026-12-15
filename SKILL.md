@@ -55,5 +55,5 @@ The intro says what the topic covers. It doesn't make claims that no report back
 The wiki renders GitHub Markdown, so:
 
 - No YAML frontmatter and no `<angle bracket>` placeholders; both render badly.
-- Link pages by name, `[Agent Skills](Agent-Skills)`, never by path. All pages sit in one flat list.
+- Link other wiki pages by full URL: `[Agent Skills](https://github.com/allegedlyskilled/research/wiki/Agent-Skills)`. GitHub renders a short link like `(Agent-Skills)` as `wiki/Agent-Skills`, which breaks on every page except the wiki's front page. All pages sit in one flat list, so the URL is the page name with hyphens for spaces.
 - Keep quotes from sources short and linked. Content is CC0, but quotes stay under their owners' copyright.
