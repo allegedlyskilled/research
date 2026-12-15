@@ -1,0 +1,32 @@
+name: Sync wiki
+
+on:
+  push:
+    branches: [main]
+    paths: [wiki/**, scripts/wiki_report.py]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-wiki
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Clone the wiki
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: git clone "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.wiki.git" wiki-clone
+      - name: Export wiki/ into the clone
+        run: python3 scripts/wiki_report.py export --wiki wiki --dest wiki-clone --base-url "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/wiki/"
+      - name: Push
+        working-directory: wiki-clone
+        run: |
+          git add -A
+          if git diff --cached --quiet; then echo "Wiki already up to date"; exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Sync from ${GITHUB_SHA::7}"
+          git push

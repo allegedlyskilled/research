@@ -1,25 +1,28 @@
 #!/usr/bin/env python3
-"""Write research reports and topic pages into a clone of the research wiki.
+"""Write research reports and topic pages into the repo's wiki/ folder, and export it to a GitHub wiki.
 
   wiki_report.py topic  --wiki DIR --name NAME --intro TEXT [--question Q ...]
   wiki_report.py report --wiki DIR --topic NAME --tool TOOL --model MODEL
                         --prompt TEXT --summary TEXT --body FILE [--date YYYY-MM-DD]
+  wiki_report.py export --wiki DIR --dest WIKI_CLONE --base-url https://github.com/OWNER/REPO/wiki/
 
 A report gets its own page, a row in its topic's Reports table, and the topic
-is listed on Home. Pages follow Template-Report.md and Template-Topic.md.
+is listed on Home. Pages follow Template-Report.md and Template-Topic.md and
+link to each other as Page-Name.md, which works when browsing the repo. Export
+mirrors the folder into a wiki clone and rewrites those links to full wiki URLs.
 """
 import argparse
 import datetime
 import re
+import shutil
 import sys
 from pathlib import Path
 
 LINK = re.compile(r"\[([^\]]+)\]\((https?://[^)\s]+)\)|(https?://[^\s)>\]]+)")
+PAGE_LINK = re.compile(r"\]\(([A-Za-z0-9][^():/\s]*)\.md(#[^)\s]*)?\)")
 FENCE = re.compile(r"^\s*(```|~~~)")
 HEADING = re.compile(r"^(#{1,6})(\s)")
 REPORTS_HEADER = "| Date | Report | Tool | Model | Status |"
-# GitHub renders a relative wiki link as "wiki/Page", which breaks on every page but the wiki's front page.
-WIKI_URL = "https://github.com/allegedlyskilled/research/wiki/"
 
 
 def page_name(title):
@@ -102,7 +105,7 @@ def add_to_home(wiki, name):
     if not m:
         sys.exit("Home.md has no '## Topics' section")
     items = [l for l in m.group(2).splitlines() if l.startswith("- ")]
-    entry = f"- [{name}]({WIKI_URL}{page_name(name)})"
+    entry = f"- [{name}]({page_name(name)}.md)"
     if entry not in items:
         items.append(entry)
     items.sort(key=str.lower)
@@ -136,7 +139,7 @@ def report(args):
     prompt = "\n".join(f"> {l}" if l else ">" for l in args.prompt.strip().splitlines())
     page = (
         "| Field | Value |\n|---|---|\n"
-        f"| **Topic** | [{cell(args.topic)}]({WIKI_URL}{page_name(args.topic)}) |\n"
+        f"| **Topic** | [{cell(args.topic)}]({page_name(args.topic)}.md) |\n"
         f"| **Date** | {date.isoformat()} |\n"
         f"| **Tool** | {cell(args.tool)} |\n"
         f"| **Model** | `{cell(args.model)}` |\n"
@@ -151,7 +154,7 @@ def report(args):
     (wiki / f"{name}.md").write_text(page)
 
     topic = ensure_topic(wiki, args.topic)
-    add_report_row(topic, f"| {date.isoformat()} | [{title}]({WIKI_URL}{name}) | {cell(args.tool)} | `{cell(args.model)}` | Unreviewed |")
+    add_report_row(topic, f"| {date.isoformat()} | [{title}]({name}.md) | {cell(args.tool)} | `{cell(args.model)}` | Unreviewed |")
     print(f"wrote {name}.md, updated {topic.name}")
 
 
@@ -161,6 +164,42 @@ def topic(args):
         sys.exit(f"{path.name} already exists")
     ensure_topic(Path(args.wiki), args.name, args.intro, args.question)
     print(f"wrote {path.name}")
+
+
+def wiki_links(text, base_url):
+    # GitHub renders a short wiki link as "wiki/Page", which breaks on every page but the wiki's front page.
+    out, fenced = [], False
+    for line in text.splitlines(keepends=True):
+        if FENCE.match(line):
+            fenced = not fenced
+        elif not fenced:
+            line = PAGE_LINK.sub(lambda m: f"]({base_url}{m.group(1)}{m.group(2) or ''})", line)
+        out.append(line)
+    return "".join(out)
+
+
+def export(args):
+    src, dest = Path(args.wiki), Path(args.dest)
+    base_url = args.base_url.rstrip("/") + "/"
+    if not (src / "Home.md").exists():
+        sys.exit(f"{src} has no Home.md")
+    wanted = {p.relative_to(src) for p in src.rglob("*") if p.is_file()}
+    for p in sorted(dest.rglob("*"), reverse=True):
+        rel = p.relative_to(dest)
+        if rel.parts[0] == ".git":
+            continue
+        if p.is_file() and rel not in wanted:
+            p.unlink()
+        elif p.is_dir() and not any(p.iterdir()):
+            p.rmdir()
+    for rel in sorted(wanted):
+        target = dest / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if rel.suffix == ".md":
+            target.write_text(wiki_links((src / rel).read_text(), base_url))
+        else:
+            shutil.copyfile(src / rel, target)
+    print(f"exported {len(wanted)} files to {dest}")
 
 
 def main(argv=None):
@@ -177,6 +216,10 @@ def main(argv=None):
         r.add_argument(flag, required=True)
     r.add_argument("--date")
     r.set_defaults(func=report)
+    e = sub.add_parser("export")
+    for flag in ("--wiki", "--dest", "--base-url"):
+        e.add_argument(flag, required=True)
+    e.set_defaults(func=export)
     args = p.parse_args(argv)
     args.func(args)
 

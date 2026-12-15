@@ -68,9 +68,9 @@ class WikiReportTest(unittest.TestCase):
     def test_report_creates_topic_lists_it_on_home_and_adds_row(self):
         self.report()
         topic = (self.wiki / "Agent-Skills.md").read_text()
-        self.assertIn("| 2026-12-15 | [Agent Skills Report Dec 2026](https://github.com/allegedlyskilled/research/wiki/Agent-Skills-Report-Dec-2026) |", topic)
+        self.assertIn("| 2026-12-15 | [Agent Skills Report Dec 2026](Agent-Skills-Report-Dec-2026.md) |", topic)
         home = (self.wiki / "Home.md").read_text()
-        self.assertIn("## Topics\n\n- [Agent Skills](https://github.com/allegedlyskilled/research/wiki/Agent-Skills)\n\n## How it's organised", home)
+        self.assertIn("## Topics\n\n- [Agent Skills](Agent-Skills.md)\n\n## How it's organised", home)
         self.assertNotIn("No topics yet", home)
 
     def test_second_report_same_month_gets_suffix_and_goes_first(self):
@@ -79,7 +79,7 @@ class WikiReportTest(unittest.TestCase):
         self.assertTrue((self.wiki / "Agent-Skills-Report-Dec-2026-2.md").exists())
         rows = [l for l in (self.wiki / "Agent-Skills.md").read_text().splitlines() if l.startswith("| 2026")]
         self.assertTrue(rows[0].startswith("| 2026-12-15"))
-        self.assertEqual((self.wiki / "Home.md").read_text().count("Agent-Skills)"), 1)
+        self.assertEqual((self.wiki / "Home.md").read_text().count("Agent-Skills.md)"), 1)
 
     def test_home_topics_stay_sorted(self):
         self.run_cli("topic", "--name", "Model Context Protocol", "--intro", "MCP.")
@@ -97,6 +97,27 @@ class WikiReportTest(unittest.TestCase):
         with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
             self.report(model="Claude Opus")
         self.report(model="None")
+
+    def test_export_rewrites_page_links_and_mirrors_the_folder(self):
+        (self.wiki / "Home.md").write_text(
+            "[Skills](Agent-Skills.md) [part](Agent-Skills.md#reports) [site](https://example.com/a.md)\n"
+            "```\n[kept](Agent-Skills.md)\n```\n")
+        (self.wiki / "images").mkdir()
+        (self.wiki / "images" / "chart.png").write_bytes(b"\x89PNG")
+        with tempfile.TemporaryDirectory() as dest:
+            dest = Path(dest)
+            (dest / ".git").mkdir()
+            (dest / ".git" / "HEAD").write_text("ref")
+            (dest / "Old-Page.md").write_text("gone")
+            self.run_cli("export", "--dest", str(dest), "--base-url", "https://github.com/someone/research/wiki")
+            home = (dest / "Home.md").read_text()
+            self.assertIn("[Skills](https://github.com/someone/research/wiki/Agent-Skills)", home)
+            self.assertIn("[part](https://github.com/someone/research/wiki/Agent-Skills#reports)", home)
+            self.assertIn("[site](https://example.com/a.md)", home)
+            self.assertIn("[kept](Agent-Skills.md)", home)
+            self.assertFalse((dest / "Old-Page.md").exists())
+            self.assertTrue((dest / ".git" / "HEAD").exists())
+            self.assertEqual((dest / "images" / "chart.png").read_bytes(), b"\x89PNG")
 
     def test_page_names_drop_characters_the_wiki_rejects(self):
         self.assertEqual(wiki_report.page_name('AI: "Agents" / Tools?'), "AI-Agents-Tools")
