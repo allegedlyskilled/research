@@ -35,17 +35,24 @@ def check_model(model):
         sys.exit(f"--model must be an exact model ID such as claude-opus-5-5, or None; got {model!r}")
 
 
-def demote(body, levels=2):
-    out, fenced = [], False
-    for line in body.splitlines():
+def headings(lines):
+    fenced = False
+    for i, line in enumerate(lines):
         if FENCE.match(line):
             fenced = not fenced
-        elif not fenced:
-            m = HEADING.match(line)
-            if m:
-                line = "#" * min(6, len(m.group(1)) + levels) + line[len(m.group(1)):]
-        out.append(line)
-    return "\n".join(out).strip()
+        elif not fenced and HEADING.match(line):
+            yield i, len(HEADING.match(line).group(1))
+
+
+def demote(body, top=3):
+    # The report sits under "## Report", so its highest heading becomes ### whatever level it started at.
+    lines = body.splitlines()
+    found = list(headings(lines))
+    if found:
+        shift = top - min(level for _, level in found)
+        for i, level in found:
+            lines[i] = "#" * max(1, min(6, level + shift)) + lines[i][level:]
+    return "\n".join(lines).strip()
 
 
 def sources(body):

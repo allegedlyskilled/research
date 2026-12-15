@@ -88,6 +88,11 @@ class WikiReportTest(unittest.TestCase):
         self.assertLess(home.index("Agent Evals"), home.index("Model Context Protocol"))
         self.assertIn("- How?", (self.wiki / "Agent-Evals.md").read_text())
 
+    def test_headings_start_at_level_three_whatever_the_input(self):
+        self.assertEqual(wiki_report.demote("### Title\n\n#### Part"), "### Title\n\n#### Part")
+        self.assertEqual(wiki_report.demote("# Title\n\n## Part"), "### Title\n\n#### Part")
+        self.assertEqual(wiki_report.demote("##### Deep\n\n```\n# code\n```"), "### Deep\n\n```\n# code\n```")
+
     def test_marketing_model_names_are_rejected(self):
         with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
             self.report(model="Claude Opus")
