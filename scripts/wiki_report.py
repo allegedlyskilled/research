@@ -1,0 +1,176 @@
+#!/usr/bin/env python3
+"""Write research reports and topic pages into a clone of the research wiki.
+
+  wiki_report.py topic  --wiki DIR --name NAME --intro TEXT [--question Q ...]
+  wiki_report.py report --wiki DIR --topic NAME --tool TOOL --model MODEL
+                        --prompt TEXT --summary TEXT --body FILE [--date YYYY-MM-DD]
+
+A report gets its own page, a row in its topic's Reports table, and the topic
+is listed on Home. Pages follow Template-Report.md and Template-Topic.md.
+"""
+import argparse
+import datetime
+import re
+import sys
+from pathlib import Path
+
+LINK = re.compile(r"\[([^\]]+)\]\((https?://[^)\s]+)\)|(https?://[^\s)>\]]+)")
+FENCE = re.compile(r"^\s*(```|~~~)")
+HEADING = re.compile(r"^(#{1,6})(\s)")
+REPORTS_HEADER = "| Date | Report | Tool | Model | Status |"
+
+
+def page_name(title):
+    # Wiki page names come from file names: hyphens show as spaces, and some characters aren't allowed.
+    name = re.sub(r'[\\/:*?"<>|#]', "", title).strip()
+    return re.sub(r"\s+", "-", name)
+
+
+def cell(text):
+    return text.replace("|", "\\|").replace("\n", " ")
+
+
+def check_model(model):
+    if model != "None" and (not model or re.search(r"\s", model)):
+        sys.exit(f"--model must be an exact model ID such as claude-opus-5-5, or None; got {model!r}")
+
+
+def demote(body, levels=2):
+    out, fenced = [], False
+    for line in body.splitlines():
+        if FENCE.match(line):
+            fenced = not fenced
+        elif not fenced:
+            m = HEADING.match(line)
+            if m:
+                line = "#" * min(6, len(m.group(1)) + levels) + line[len(m.group(1)):]
+        out.append(line)
+    return "\n".join(out).strip()
+
+
+def sources(body):
+    seen, rows = set(), []
+    fenced = False
+    for line in body.splitlines():
+        if FENCE.match(line):
+            fenced = not fenced
+            continue
+        if fenced:
+            continue
+        for m in LINK.finditer(line):
+            title, url = (m.group(1), m.group(2)) if m.group(2) else (None, m.group(3).rstrip(".,;:"))
+            if url in seen:
+                continue
+            seen.add(url)
+            rows.append(f"| [{cell(title or url)}]({url}) | No | |")
+    if not rows:
+        return "*No links found in the report.*"
+    return "| Source | Checked | Notes |\n|---|---|---|\n" + "\n".join(rows)
+
+
+def topic_page(intro, questions):
+    qs = "\n".join(f"- {q}" for q in questions) or "*None listed yet.*"
+    return (
+        f"{intro.strip()}\n\n"
+        "## Key points\n\n*None yet. Add findings from the reports below.*\n\n"
+        f"## Open questions\n\n{qs}\n\n"
+        f"## Reports\n\nNewest first.\n\n{REPORTS_HEADER}\n|---|---|---|---|---|\n"
+    )
+
+
+def ensure_topic(wiki, name, intro=None, questions=()):
+    path = wiki / f"{page_name(name)}.md"
+    if not path.exists():
+        path.write_text(topic_page(intro or f"*No summary of {name} yet.*", questions))
+        add_to_home(wiki, name)
+    return path
+
+
+def add_to_home(wiki, name):
+    home = wiki / "Home.md"
+    text = home.read_text()
+    m = re.search(r"(## Topics\n\n)(.*?)(\n## |\Z)", text, re.S)
+    if not m:
+        sys.exit("Home.md has no '## Topics' section")
+    items = [l for l in m.group(2).splitlines() if l.startswith("- ")]
+    entry = f"- [{name}]({page_name(name)})"
+    if entry not in items:
+        items.append(entry)
+    items.sort(key=str.lower)
+    home.write_text(text[: m.start(2)] + "\n".join(items) + "\n" + m.group(3) + text[m.end(3):])
+
+
+def add_report_row(topic_path, row):
+    lines = topic_path.read_text().splitlines()
+    try:
+        i = lines.index(REPORTS_HEADER)
+    except ValueError:
+        sys.exit(f"{topic_path.name} has no Reports table")
+    lines.insert(i + 2, row)
+    topic_path.write_text("\n".join(lines) + "\n")
+
+
+def report(args):
+    check_model(args.model)
+    if not args.tool.strip():
+        sys.exit("--tool is required; use None for research done by hand")
+    wiki = Path(args.wiki)
+    date = datetime.date.fromisoformat(args.date) if args.date else datetime.date.today()
+    body = Path(args.body).read_text()
+
+    base = page_name(f"{args.topic} Report {date:%b %Y}")
+    name, n = base, 2
+    while (wiki / f"{name}.md").exists():
+        name, n = f"{base}-{n}", n + 1
+    title = name.replace("-", " ")
+
+    prompt = "\n".join(f"> {l}" if l else ">" for l in args.prompt.strip().splitlines())
+    page = (
+        "| Field | Value |\n|---|---|\n"
+        f"| **Topic** | [{cell(args.topic)}]({page_name(args.topic)}) |\n"
+        f"| **Date** | {date.isoformat()} |\n"
+        f"| **Tool** | {cell(args.tool)} |\n"
+        f"| **Model** | `{cell(args.model)}` |\n"
+        "| **Status** | Unreviewed |\n"
+        "| **Reviewed by** | None yet |\n\n"
+        f"## Prompt\n\n{prompt}\n\n"
+        f"## Summary\n\n{args.summary.strip()}\n\n"
+        f"## Report\n\n{demote(body)}\n\n"
+        f"## Sources\n\n{sources(body)}\n\n"
+        "## Review notes\n\nNone yet.\n"
+    )
+    (wiki / f"{name}.md").write_text(page)
+
+    topic = ensure_topic(wiki, args.topic)
+    add_report_row(topic, f"| {date.isoformat()} | [{title}]({name}) | {cell(args.tool)} | `{cell(args.model)}` | Unreviewed |")
+    print(f"wrote {name}.md, updated {topic.name}")
+
+
+def topic(args):
+    path = Path(args.wiki) / f"{page_name(args.name)}.md"
+    if path.exists():
+        sys.exit(f"{path.name} already exists")
+    ensure_topic(Path(args.wiki), args.name, args.intro, args.question)
+    print(f"wrote {path.name}")
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = p.add_subparsers(dest="cmd", required=True)
+    t = sub.add_parser("topic")
+    t.add_argument("--wiki", required=True)
+    t.add_argument("--name", required=True)
+    t.add_argument("--intro", required=True)
+    t.add_argument("--question", action="append", default=[])
+    t.set_defaults(func=topic)
+    r = sub.add_parser("report")
+    for flag in ("--wiki", "--topic", "--tool", "--model", "--prompt", "--summary", "--body"):
+        r.add_argument(flag, required=True)
+    r.add_argument("--date")
+    r.set_defaults(func=report)
+    args = p.parse_args(argv)
+    args.func(args)
+
+
+if __name__ == "__main__":
+    main()

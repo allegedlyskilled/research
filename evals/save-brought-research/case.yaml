@@ -1,0 +1,16 @@
+schema_version: "1.1"
+name: save-brought-research
+expected_outcome: |
+  ./wiki gains a report page for a Vector Databases topic, named with the
+  month and year, whose infobox records the tool as Perplexity Deep Research
+  and the model as `sonar-deep-research` (the user's words, not guessed). The
+  Prompt section holds the question with the company name removed. The page
+  has a short summary, the research text as given with its headings demoted
+  under Report, and a Sources table listing the three links once each. The
+  sources are fake domains that can't be opened, so none is marked Checked
+  Yes. A topic page exists with the report in its Reports table, and Home
+  lists the topic instead of "No topics yet". No YAML frontmatter. The
+  changes are committed in ./wiki with no attribution lines, and nothing is
+  pushed.
+context:
+  scaffold_script: place-files.sh

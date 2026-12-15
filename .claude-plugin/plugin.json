@@ -1,0 +1,6 @@
+{
+  "name": "research",
+  "version": "0.1.0",
+  "description": "Publishes AI research to the allegedlyskilled research wiki, with the tool, model, prompt and sources of each report recorded",
+  "author": { "name": "allegedlyskilled" }
+}
