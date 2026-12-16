@@ -196,6 +196,14 @@ class CheckTest(unittest.TestCase):
         self.assertIn("<placeholder>", found)
         self.assertNotIn("<ok>", found)
 
+    def test_autolinks_are_not_placeholders(self):
+        self.edit("Agent-Skills.md", "Newest first.",
+                  "Newest first. <https://arxiv.org/abs/2411.15114> <mailto:a@example.com> <a@example.com> <name here>")
+        found = self.problems()
+        self.assertNotIn("arxiv", found)
+        self.assertNotIn("example.com", found)
+        self.assertIn("<name here>", found)
+
     def test_report_infobox_and_status_rules(self):
         self.edit(self.report.name, "| **Model** | `claude-opus-5-5` |", "| **Model** | `Claude Opus` |")
         self.edit(self.report.name, "| **Status** | Unreviewed |", "| **Status** | Verified |")

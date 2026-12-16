@@ -175,7 +175,8 @@ def topic(args):
 INFOBOX_ROWS = ("Topic", "Date", "Tool", "Model", "Status", "Reviewed by")
 REPORT_SECTIONS = ("Prompt", "Summary", "Report", "Sources", "Review notes")
 FULL_WIKI_LINK = re.compile(r"\]\(https://github\.com/[^/)]+/[^/)]+/wiki/")
-PLACEHOLDER = re.compile(r"<[A-Za-z][^<>\n]*>")
+# Autolinks such as <https://x.org>, <mailto:a@b.org> and <a@b.org> render as links, so they aren't placeholders.
+PLACEHOLDER = re.compile(r"<(?![A-Za-z][A-Za-z0-9+.-]{1,31}:[^\s<>]*>|[^\s<>@]+@[^\s<>@]+>)[A-Za-z][^<>\n]*>")
 
 
 def prose_lines(text):
