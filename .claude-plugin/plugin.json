@@ -1,6 +1,6 @@
 {
   "name": "research",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "description": "Publishes AI research to a GitHub wiki through pull requests, with the tool, model, prompt and sources of each report recorded",
   "author": { "name": "allegedlyskilled" }
 }
