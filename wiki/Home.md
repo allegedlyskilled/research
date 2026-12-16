@@ -10,6 +10,7 @@ A wiki of research on AI: tools, models, agents and methods. Each topic page sum
 - [Fine-Tuning](Fine-Tuning.md)
 - [LLM Costs](LLM-Costs.md)
 - [Model Context Protocol](Model-Context-Protocol.md)
+- [Model Distillation](Model-Distillation.md)
 - [Multi-Agent Systems](Multi-Agent-Systems.md)
 - [Open-Weight Models](Open-Weight-Models.md)
 - [Prompt Injection](Prompt-Injection.md)
