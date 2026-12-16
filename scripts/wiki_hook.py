@@ -2,7 +2,8 @@
 """Hooks for the research wiki.
 
 When /deep-research starts (typed, or the Skill tool), it notes the session. At
-Stop, if that research has saved a report under reports/, it sends the agent
+Stop, if that research has saved a report under reports/, or the deep-research
+workflow has reported its output file in the transcript, it sends the agent
 back once to offer publishing it to the wiki.
 
 Otherwise, at Stop, it checks the research wiki pages the agent changed: only in
@@ -75,13 +76,35 @@ def is_deep_research(event):
     return name.split(":")[-1] == "deep-research"
 
 
+def workflow_outputs(event):
+    # The deep-research workflow writes no reports/ file; its result arrives as a background-task notification.
+    path = event.get("transcript_path")
+    if not path or not os.path.isfile(path):
+        return []
+    found = []
+    with open(path, errors="replace") as f:
+        for line in f:
+            if "<task-notification>" not in line:
+                continue
+            try:
+                content = json.loads(line).get("message", {}).get("content")
+            except (ValueError, AttributeError):
+                continue
+            if isinstance(content, list):
+                content = "\n".join(c.get("text", "") for c in content if isinstance(c, dict))
+            if isinstance(content, str):
+                found += re.findall(r"<output-file>([^<]+)</output-file>\s*<status>completed</status>\s*"
+                                    r"<summary>[^<]*deep.research", content, re.I)
+    return [pathlib.Path(p) for p in found]
+
+
 def new_report(event):
     mark = marker(event)
     if not mark.is_file():
         return None
     since = mark.stat().st_mtime
     reports = pathlib.Path(mark.read_text().strip() or ".") / "reports"
-    found = [p for p in reports.glob("*.md") if p.stat().st_mtime >= since]
+    found = [p for p in [*reports.glob("*.md"), *workflow_outputs(event)] if p.is_file() and p.stat().st_mtime >= since]
     if not found:
         return None
     mark.unlink()
@@ -109,7 +132,7 @@ def main():
         return
     report = new_report(event)
     if report:
-        reply(event, f"/deep-research saved a report to {report}. Before finishing, ask the user whether to "
+        reply(event, f"/deep-research saved its result to {report}. Before finishing, ask the user whether to "
                      "publish it to the research wiki with the research skill. The wiki is public, so don't "
                      "branch, commit or open a pull request for it unless they say yes.")
         return

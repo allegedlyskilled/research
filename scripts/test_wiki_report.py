@@ -236,6 +236,20 @@ class HookTest(unittest.TestCase):
         self.write_report()
         self.assertEqual(self.hook()["decision"], "block")
 
+    def test_offers_after_the_deep_research_workflow_completes(self):
+        self.hook(hook_event_name="UserPromptExpansion", command_name="deep-research")
+        out_file = Path(self.tmp.name) / "wf.output"
+        transcript = Path(self.tmp.name) / "t.jsonl"
+        note = ("<task-notification>\n<task-id>w1</task-id>\n<output-file>%s</output-file>\n<status>completed</status>\n"
+                "<summary>Dynamic workflow \"Deep research harness\" completed</summary>\n</task-notification>" % out_file)
+        transcript.write_text(json.dumps({"type": "user", "message": {"role": "user", "content": note}}) + "\n")
+        self.assertIsNone(self.hook(transcript_path=str(transcript)))  # output file not written yet
+        out_file.write_text("{}")
+        out = self.hook(transcript_path=str(transcript))
+        self.assertEqual(out["decision"], "block")
+        self.assertIn("wf.output", out["reason"])
+        self.assertIsNone(self.hook(transcript_path=str(transcript)))
+
     def test_silent_about_reports_without_a_deep_research(self):
         self.hook(hook_event_name="UserPromptExpansion", command_name="review")
         self.write_report()
