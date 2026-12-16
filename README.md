@@ -12,20 +12,20 @@ The pages live in [`wiki/`](wiki/). When a pull request that changes that folder
 
 Copy [`wiki/Template-Report.md`](wiki/Template-Report.md) or [`wiki/Template-Topic.md`](wiki/Template-Topic.md) to a new file in `wiki/`, fill it in and open a pull request.
 
-Or let Claude Code do it. This repo is also a skill that turns research into a report page, checks its sources and opens the pull request:
+Or let Claude Code do it. Install the plugin:
 
 ```
 /plugin marketplace add allegedlyskilled/marketplace
 /plugin install research@allegedlyskilled
 ```
 
-Or as a skill folder:
+There is no command to learn. Run Claude Code's own `/deep-research` as usual, and when it saves its report the plugin's hook has Claude ask whether to publish it to the wiki. If you say yes, Claude turns it into a report page, checks its sources and opens the pull request, asking before it pushes. You can also ask in plain words to add research you already have.
+
+Without the hook, the same skill works as a folder you ask in plain words:
 
 ```
 git clone git@github.com:allegedlyskilled/research.git ~/.claude/skills/research
 ```
-
-Then ask it to research something and add it to the wiki, or hand it research you already have. It asks before pushing anything.
 
 ## Checks
 
@@ -42,7 +42,7 @@ Fork the repo. Forks don't copy the wiki, so enable the wiki in the fork's setti
 ## Scripts
 
 - `scripts/wiki_report.py`: writes report and topic pages into `wiki/`, `check` lints the folder, and `export` mirrors it into a wiki clone with full-URL links. Run it with `--help` for the options.
-- `scripts/wiki_hook.py`: the Stop hook.
+- `scripts/wiki_hook.py`: the hooks. It notes when `/deep-research` starts, offers to publish its report at Stop, and runs the check at Stop.
 - `scripts/test_wiki_report.py`: the tests. Run with `python3 scripts/test_wiki_report.py`.
 
 ## License

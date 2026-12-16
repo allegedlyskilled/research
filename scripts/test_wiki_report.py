@@ -2,6 +2,7 @@
 import contextlib
 import io
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -198,7 +199,9 @@ class CheckTest(unittest.TestCase):
 class HookTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.repo = Path(self.tmp.name)
+        self.repo = Path(self.tmp.name) / "repo"
+        self.repo.mkdir()
+        os.mkdir(self.tmp.name + "/state")
         self.git("init", "-q", "-b", "main")
 
     def tearDown(self):
@@ -208,10 +211,35 @@ class HookTest(unittest.TestCase):
         subprocess.run(["git", "-C", str(self.repo), "-c", "user.name=T", "-c", "user.email=t@example.com", *args],
                        check=True, capture_output=True)
 
-    def hook(self):
-        r = subprocess.run([sys.executable, "-B", str(HOOK)], input=json.dumps({"cwd": str(self.repo)}),
-                           capture_output=True, text=True, check=True)
+    def hook(self, **event):
+        event = {"cwd": str(self.repo), "session_id": "s1", "hook_event_name": "Stop", **event}
+        r = subprocess.run([sys.executable, "-B", str(HOOK)], input=json.dumps(event), capture_output=True,
+                           text=True, check=True, env={**os.environ, "TMPDIR": self.tmp.name + "/state"})
         return json.loads(r.stdout) if r.stdout.strip() else None
+
+    def write_report(self):
+        (self.repo / "reports").mkdir(exist_ok=True)
+        (self.repo / "reports" / "Vector search.md").write_text("# Vector search\n")
+
+    def test_offers_to_publish_once_after_a_typed_deep_research(self):
+        self.hook(hook_event_name="UserPromptExpansion", command_name="deep-research")
+        self.assertIsNone(self.hook())
+        self.write_report()
+        out = self.hook()
+        self.assertEqual(out["decision"], "block")
+        self.assertIn("Vector search.md", out["reason"])
+        self.assertIsNone(self.hook())
+
+    def test_offers_after_deep_research_started_by_the_skill_tool(self):
+        self.hook(hook_event_name="PreToolUse", tool_name="Skill",
+                  tool_input={"skill": "anthropic-skills:deep-research"})
+        self.write_report()
+        self.assertEqual(self.hook()["decision"], "block")
+
+    def test_silent_about_reports_without_a_deep_research(self):
+        self.hook(hook_event_name="UserPromptExpansion", command_name="review")
+        self.write_report()
+        self.assertIsNone(self.hook())
 
     def test_silent_in_a_repo_without_a_research_wiki(self):
         (self.repo / "README.md").write_text("hi")

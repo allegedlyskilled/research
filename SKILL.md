@@ -9,6 +9,7 @@ description: |
   "save this report", "publish this research", or has just run a deep
   research and wants it kept. Also use it to start a new topic page. Records
   the exact tool and model that produced the research, never a guess.
+user-invocable: false
 ---
 
 # Research wiki

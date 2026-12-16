@@ -1,22 +1,30 @@
 #!/usr/bin/env python3
-"""Stop hook: before the agent finishes, check the research wiki pages it changed.
+"""Hooks for the research wiki.
 
-Runs only in a repository with a research wiki (wiki/Home.md with a Topics
-section) and only when wiki/ has changes that aren't on the remote yet. It runs
-wiki_report.py's check and sends the agent back with the problems, raising each
-set once so it can't loop. Answers {"decision": "block", "reason": ...} for
+When /deep-research starts (typed, or the Skill tool), it notes the session. At
+Stop, if that research has saved a report under reports/, it sends the agent
+back once to offer publishing it to the wiki.
+
+Otherwise, at Stop, it checks the research wiki pages the agent changed: only in
+a repository with a research wiki (wiki/Home.md with a Topics section) and only
+when wiki/ has changes that aren't on the remote yet. It raises each set of
+problems once so it can't loop. Answers {"decision": "block", "reason": ...} for
 Claude-style events and {"followup_message": ...} for the camelCase `stop` event.
 """
 import hashlib
 import json
 import os
 import pathlib
+import re
 import subprocess
 import sys
+import tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from wiki_report import check_wiki  # noqa: E402
+
+STATE = pathlib.Path(tempfile.gettempdir()) / "research-hook"
 
 
 def sh(repo, *args):
@@ -58,12 +66,52 @@ def already_said(repo, key):
     return False
 
 
+def marker(event):
+    return STATE / (re.sub(r"[^\w-]", "", event.get("session_id", "")) or "default")
+
+
+def is_deep_research(event):
+    name = event.get("command_name") or (event.get("tool_input") or {}).get("skill") or ""
+    return name.split(":")[-1] == "deep-research"
+
+
+def new_report(event):
+    mark = marker(event)
+    if not mark.is_file():
+        return None
+    since = mark.stat().st_mtime
+    reports = pathlib.Path(mark.read_text().strip() or ".") / "reports"
+    found = [p for p in reports.glob("*.md") if p.stat().st_mtime >= since]
+    if not found:
+        return None
+    mark.unlink()
+    return max(found, key=lambda p: p.stat().st_mtime)
+
+
+def reply(event, msg):
+    if event.get("hook_event_name") == "stop" or "cursor_version" in event:
+        print(json.dumps({"followup_message": msg}))
+    else:
+        print(json.dumps({"decision": "block", "reason": msg}))
+
+
 def main():
     try:
         event = json.loads(sys.stdin.read() or "{}")
     except ValueError:
         event = {}
+    if event.get("hook_event_name") in ("UserPromptExpansion", "PreToolUse"):
+        if is_deep_research(event):
+            STATE.mkdir(parents=True, exist_ok=True)
+            marker(event).write_text(event.get("cwd") or os.getcwd())
+        return
     if event.get("status") in ("aborted", "error"):
+        return
+    report = new_report(event)
+    if report:
+        reply(event, f"/deep-research saved a report to {report}. Before finishing, ask the user whether to "
+                     "publish it to the research wiki with the research skill. The wiki is public, so don't "
+                     "branch, commit or open a pull request for it unless they say yes.")
         return
     repo = repo_root(event)
     if not repo or not is_research_wiki(repo) or not wiki_changed(repo):
@@ -74,10 +122,7 @@ def main():
     msg = ("The research wiki pages in wiki/ have problems. Fix them before finishing, following the "
            "research skill's page rules, then run `python3 scripts/wiki_report.py check --wiki wiki`:\n- "
            + "\n- ".join(problems))
-    if event.get("hook_event_name") == "stop" or "cursor_version" in event:
-        print(json.dumps({"followup_message": msg}))
-    else:
-        print(json.dumps({"decision": "block", "reason": msg}))
+    reply(event, msg)
 
 
 if __name__ == "__main__":
