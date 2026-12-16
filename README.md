@@ -19,7 +19,7 @@ Or let Claude Code do it. Install the plugin:
 /plugin install research@allegedlyskilled
 ```
 
-There is no command to learn. Run Claude Code's own `/deep-research` as usual, and when it saves its report the plugin's hook has Claude ask whether to publish it to the wiki. If you say yes, Claude turns it into a report page, checks its sources and opens the pull request, asking before it pushes. You can also ask in plain words to add research you already have.
+There is no command to learn. Run Claude Code's own `/deep-research` as usual in your clone of this repository, and when it saves its report the plugin's hook has Claude ask whether to publish it to the wiki. If you say yes, Claude turns it into a report page, checks its sources and opens the pull request, asking before it pushes. You can also ask in plain words to add research you already have.
 
 Without the hook, the same skill works as a folder you ask in plain words:
 

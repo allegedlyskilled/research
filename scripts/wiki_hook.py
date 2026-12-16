@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Hooks for the research wiki.
 
-When /deep-research starts (typed, or the Skill tool), it notes the session. At
+When /deep-research starts (typed, or the Skill tool) in a repository with a
+research wiki, it notes the session. At
 Stop, if that research has saved a report under reports/, or the deep-research
 workflow has reported its output file in the transcript, it sends the agent
 back once to offer publishing it to the wiki.
@@ -124,7 +125,8 @@ def main():
     except ValueError:
         event = {}
     if event.get("hook_event_name") in ("UserPromptExpansion", "PreToolUse"):
-        if is_deep_research(event):
+        repo = repo_root(event)
+        if is_deep_research(event) and repo and is_research_wiki(repo):
             STATE.mkdir(parents=True, exist_ok=True)
             marker(event).write_text(event.get("cwd") or os.getcwd())
         return

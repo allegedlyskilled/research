@@ -217,11 +217,18 @@ class HookTest(unittest.TestCase):
                            text=True, check=True, env={**os.environ, "TMPDIR": self.tmp.name + "/state"})
         return json.loads(r.stdout) if r.stdout.strip() else None
 
+    def make_wiki(self):
+        (self.repo / "wiki").mkdir()
+        (self.repo / "wiki" / "Home.md").write_text(HOME)
+        self.git("add", "-A")
+        self.git("commit", "-qm", "init")
+
     def write_report(self):
         (self.repo / "reports").mkdir(exist_ok=True)
         (self.repo / "reports" / "Vector search.md").write_text("# Vector search\n")
 
     def test_offers_to_publish_once_after_a_typed_deep_research(self):
+        self.make_wiki()
         self.hook(hook_event_name="UserPromptExpansion", command_name="deep-research")
         self.assertIsNone(self.hook())
         self.write_report()
@@ -231,12 +238,14 @@ class HookTest(unittest.TestCase):
         self.assertIsNone(self.hook())
 
     def test_offers_after_deep_research_started_by_the_skill_tool(self):
+        self.make_wiki()
         self.hook(hook_event_name="PreToolUse", tool_name="Skill",
                   tool_input={"skill": "anthropic-skills:deep-research"})
         self.write_report()
         self.assertEqual(self.hook()["decision"], "block")
 
     def test_offers_after_the_deep_research_workflow_completes(self):
+        self.make_wiki()
         self.hook(hook_event_name="UserPromptExpansion", command_name="deep-research")
         out_file = Path(self.tmp.name) / "wf.output"
         transcript = Path(self.tmp.name) / "t.jsonl"
@@ -249,6 +258,11 @@ class HookTest(unittest.TestCase):
         self.assertEqual(out["decision"], "block")
         self.assertIn("wf.output", out["reason"])
         self.assertIsNone(self.hook(transcript_path=str(transcript)))
+
+    def test_silent_about_deep_research_outside_a_research_wiki_repo(self):
+        self.hook(hook_event_name="UserPromptExpansion", command_name="deep-research")
+        self.write_report()
+        self.assertIsNone(self.hook())
 
     def test_silent_about_reports_without_a_deep_research(self):
         self.hook(hook_event_name="UserPromptExpansion", command_name="review")
