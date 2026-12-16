@@ -5,7 +5,8 @@ When /deep-research starts (typed, or the Skill tool) in a repository with a
 research wiki, it notes the session. At
 Stop, if that research has saved a report under reports/, or the deep-research
 workflow has reported its output file in the transcript, it sends the agent
-back once to offer publishing it to the wiki.
+back once to start drafting it for the wiki in a separate worktree, asking the
+user before anything is committed to main or pushed.
 
 Otherwise, at Stop, it checks the research wiki pages the agent changed: only in
 a repository with a research wiki (wiki/Home.md with a Topics section) and only
@@ -135,9 +136,15 @@ def main():
         return
     report = new_report(event)
     if report:
-        reply(event, f"/deep-research saved its result to {report}. Before finishing, ask the user whether to "
-                     "publish it to the research wiki with the research skill. The wiki is public, so don't "
-                     "branch, commit or open a pull request for it unless they say yes.")
+        # Drafting in another worktree keeps wiki/ here clean, so the check below doesn't block every stop meanwhile.
+        reply(event, f"/deep-research saved its result to {report}. Start publishing it to the research wiki now, "
+                     "without asking first: load the research skill and start a background job that, in a new git "
+                     "worktree on its own branch (not this checkout), writes the report and topic pages with "
+                     "`wiki_report.py report` (tool `Claude Code /deep-research`, model your exact model ID, prompt "
+                     "from the output's `question` field, or the user's /deep-research question if it has none), "
+                     "opens and checks every source, updates the topic page and runs `wiki_report.py check`. When it "
+                     "is done, show the user the pages and ask before committing to main, pushing or opening a pull "
+                     "request: the wiki is public.")
         return
     repo = repo_root(event)
     if not repo or not is_research_wiki(repo) or not wiki_changed(repo):

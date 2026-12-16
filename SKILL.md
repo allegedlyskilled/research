@@ -22,7 +22,7 @@ A **report** is one research result, dated and never edited after it is merged. 
 
 ## Publishing a report
 
-1. **Get a clone of the repository.** Use the one the user is working in if it has a `wiki/` folder. Otherwise clone the user's fork, or fork https://github.com/allegedlyskilled/research with `gh repo fork --clone` if they have no write access. Pull `main` and create a branch named after the report, such as `agent-skills-report-dec-2026`.
+1. **Get a clone of the repository.** Use the one the user is working in if it has a `wiki/` folder. Otherwise clone the user's fork, or fork https://github.com/allegedlyskilled/research with `gh repo fork --clone` if they have no write access. Pull `main` and create a branch named after the report, such as `agent-skills-report-dec-2026`, in a new `git worktree` if you're drafting in the background, so the checkout the user is in stays clean until they approve.
 2. **Have the research ready.** If the user hasn't done the research yet, run it first (a deep-research skill if one is available, otherwise research it directly). Save the research text to a file outside the repository, as written; don't rewrite it.
 3. **Record the tool and model exactly.**
    - Research you produced in this session: the tool is the product and command you ran it with (for example `Claude Code /deep-research`), and the model is your exact model ID from your system context (for example `claude-opus-5-5`).

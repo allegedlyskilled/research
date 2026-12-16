@@ -256,14 +256,23 @@ class HookTest(unittest.TestCase):
         (self.repo / "reports").mkdir(exist_ok=True)
         (self.repo / "reports" / "Vector search.md").write_text("# Vector search\n")
 
-    def test_offers_to_publish_once_after_a_typed_deep_research(self):
+    def test_starts_publishing_once_after_a_typed_deep_research(self):
         self.make_wiki()
         self.hook(hook_event_name="UserPromptExpansion", command_name="deep-research")
         self.assertIsNone(self.hook())
         self.write_report()
         out = self.hook()
         self.assertEqual(out["decision"], "block")
-        self.assertIn("Vector search.md", out["reason"])
+        for part in ("Vector search.md", "without asking first", "background job", "git worktree",
+                     "Claude Code /deep-research", "`question` field", "ask before committing to main, pushing"):
+            self.assertIn(part, out["reason"])
+        self.assertIsNone(self.hook())
+
+    def test_silent_while_a_draft_sits_in_another_worktree(self):
+        self.make_wiki()
+        draft = Path(self.tmp.name) / "draft"
+        self.git("worktree", "add", "-q", "-b", "draft", str(draft))
+        (draft / "wiki" / "Home.md").write_text(HOME + "\n[broken](Nope.md)\n")
         self.assertIsNone(self.hook())
 
     def test_offers_after_deep_research_started_by_the_skill_tool(self):
