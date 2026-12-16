@@ -13,6 +13,7 @@ A wiki of research on AI: tools, models, agents and methods. Each topic page sum
 - [Multi-Agent Systems](Multi-Agent-Systems.md)
 - [Open-Weight Models](Open-Weight-Models.md)
 - [Prompt Injection](Prompt-Injection.md)
+- [Recursive Self-Improvement](Recursive-Self-Improvement.md)
 - [Retrieval-Augmented Generation](Retrieval-Augmented-Generation.md)
 
 ## How it's organised
