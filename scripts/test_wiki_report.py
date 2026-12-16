@@ -9,6 +9,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import wiki_hook
 import wiki_report
 
 HOOK = Path(__file__).with_name("wiki_hook.py")
@@ -286,6 +287,18 @@ class HookTest(unittest.TestCase):
         self.assertEqual(out["decision"], "block")
         self.assertIn("wf.output", out["reason"])
         self.assertIsNone(self.hook(transcript_path=str(transcript)))
+
+    def test_ignores_agents_that_only_mention_deep_research(self):
+        transcript = Path(self.tmp.name) / "t.jsonl"
+        notes = [("a1", 'Agent "Check deep-research start marker" finished'),
+                 ("w1", 'Dynamic workflow "Deep research harness — fan-out web searches, fetch sources, adversarially '
+                        'verify claims, synthesize a cited report." completed')]
+        transcript.write_text("".join(json.dumps({"type": "user", "message": {"role": "user", "content": (
+            "<task-notification>\n<task-id>%s</task-id>\n<tool-use-id>toolu_1</tool-use-id>\n"
+            "<output-file>/tmp/tasks/%s.output</output-file>\n<status>completed</status>\n"
+            "<summary>%s</summary>\n</task-notification>" % (tid, tid, summary))}}) + "\n" for tid, summary in notes))
+        self.assertEqual(wiki_hook.workflow_outputs({"transcript_path": str(transcript)}),
+                         [Path("/tmp/tasks/w1.output")])
 
     def test_silent_about_deep_research_outside_a_research_wiki_repo(self):
         self.hook(hook_event_name="UserPromptExpansion", command_name="deep-research")

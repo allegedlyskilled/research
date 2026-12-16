@@ -79,6 +79,7 @@ def is_deep_research(event):
 
 def workflow_outputs(event):
     # The deep-research workflow writes no reports/ file; its result arrives as a background-task notification.
+    # Only workflow summaries count: an agent's summary quotes its title, which may mention deep research too.
     path = event.get("transcript_path")
     if not path or not os.path.isfile(path):
         return []
@@ -95,7 +96,7 @@ def workflow_outputs(event):
                 content = "\n".join(c.get("text", "") for c in content if isinstance(c, dict))
             if isinstance(content, str):
                 found += re.findall(r"<output-file>([^<]+)</output-file>\s*<status>completed</status>\s*"
-                                    r"<summary>[^<]*deep.research", content, re.I)
+                                    r"<summary>Dynamic workflow \"[^\"<]*deep.research", content, re.I)
     return [pathlib.Path(p) for p in found]
 
 
