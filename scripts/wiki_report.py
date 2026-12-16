@@ -15,10 +15,12 @@ import argparse
 import datetime
 import re
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
-LINK = re.compile(r"\[([^\]]+)\]\((https?://[^)\s]+)\)|(https?://[^\s)>\]]+)")
+# URLs may hold one level of balanced brackets, as Wikipedia's do: /wiki/Foo_(bar).
+LINK = re.compile(r"\[([^\]]+)\]\((https?://(?:[^()\s]|\([^()\s]*\))+)\)|(https?://(?:[^\s()<>\]]|\([^\s()]*\))+)")
 PAGE_LINK = re.compile(r"\]\(([A-Za-z0-9][^():/\s]*)\.md(#[^)\s]*)?\)")
 FENCE = re.compile(r"^\s*(```|~~~)")
 HEADING = re.compile(r"^(#{1,6})(\s)")
@@ -294,6 +296,10 @@ def export(args):
     base_url = args.base_url.rstrip("/") + "/"
     if not (src / "Home.md").exists():
         sys.exit(f"{src} has no Home.md")
+    # Export deletes every file in dest that isn't a wiki page, so only run it on a wiki clone.
+    origin = subprocess.run(["git", "-C", str(dest), "remote", "get-url", "origin"], capture_output=True, text=True)
+    if not (dest / ".git").exists() or not origin.stdout.strip().endswith(".wiki.git"):
+        sys.exit(f"{dest} is not a clone of a GitHub wiki (its origin should end in .wiki.git)")
     wanted = {p.relative_to(src) for p in src.rglob("*") if p.is_file()}
     for p in sorted(dest.rglob("*"), reverse=True):
         rel = p.relative_to(dest)

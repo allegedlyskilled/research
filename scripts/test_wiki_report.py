@@ -112,8 +112,9 @@ class WikiReportTest(unittest.TestCase):
         (self.wiki / "images" / "chart.png").write_bytes(b"\x89PNG")
         with tempfile.TemporaryDirectory() as dest:
             dest = Path(dest)
-            (dest / ".git").mkdir()
-            (dest / ".git" / "HEAD").write_text("ref")
+            subprocess.run(["git", "init", "-q", str(dest)], check=True)
+            subprocess.run(["git", "-C", str(dest), "remote", "add", "origin",
+                            "https://github.com/someone/research.wiki.git"], check=True)
             (dest / "Old-Page.md").write_text("gone")
             self.run_cli("export", "--dest", str(dest), "--base-url", "https://github.com/someone/research/wiki")
             home = (dest / "Home.md").read_text()
@@ -124,6 +125,25 @@ class WikiReportTest(unittest.TestCase):
             self.assertFalse((dest / "Old-Page.md").exists())
             self.assertTrue((dest / ".git" / "HEAD").exists())
             self.assertEqual((dest / "images" / "chart.png").read_bytes(), b"\x89PNG")
+
+    def test_export_refuses_a_folder_that_is_not_a_wiki_clone(self):
+        with tempfile.TemporaryDirectory() as dest:
+            dest = Path(dest)
+            subprocess.run(["git", "init", "-q", str(dest)], check=True)
+            subprocess.run(["git", "-C", str(dest), "remote", "add", "origin",
+                            "https://github.com/someone/research.git"], check=True)
+            (dest / "README.md").write_text("keep")
+            with self.assertRaises(SystemExit):
+                self.run_cli("export", "--dest", str(dest), "--base-url", "https://github.com/someone/research/wiki")
+            self.assertTrue((dest / "README.md").exists())
+
+    def test_sources_keep_brackets_inside_urls(self):
+        listed = wiki_report.sources("[Foo](https://en.wikipedia.org/wiki/Foo_(bar)) and "
+                                     "(see https://en.wikipedia.org/wiki/Baz_(qux)).")
+        self.assertIn("](https://en.wikipedia.org/wiki/Foo_(bar))", listed)
+        self.assertIn("](https://en.wikipedia.org/wiki/Baz_(qux))", listed)
+        self.assertNotIn("(bar |", listed)
+        self.assertEqual(listed.count("| No |"), 2)
 
     def test_page_names_drop_characters_the_wiki_rejects(self):
         self.assertEqual(wiki_report.page_name('AI: "Agents" / Tools?'), "AI-Agents-Tools")
