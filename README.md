@@ -10,7 +10,9 @@ The pages live in [`wiki/`](wiki/). When a pull request that changes that folder
 
 ## Contributing
 
-Copy [`wiki/Template-Report.md`](wiki/Template-Report.md) or [`wiki/Template-Topic.md`](wiki/Template-Topic.md) to a new file in `wiki/`, fill it in and open a pull request.
+Anyone can contribute, from outside the org too: fork the repository, add a report, start a topic or review someone else's report in `wiki/`, and open a pull request from your fork. [CONTRIBUTING.md](CONTRIBUTING.md) has the steps and rules, and the pull request template asks for the topic, the tool and model, and how many sources you checked.
+
+To do it by hand, copy [`wiki/Template-Report.md`](wiki/Template-Report.md) or [`wiki/Template-Topic.md`](wiki/Template-Topic.md) to a new file in `wiki/` and fill it in.
 
 Or let Claude Code do it. Install the plugin:
 
@@ -19,7 +21,7 @@ Or let Claude Code do it. Install the plugin:
 /plugin install research@allegedlyskilled
 ```
 
-There is no command to learn. Run Claude Code's own `/deep-research` as usual in your clone of this repository, and when it saves its report the plugin's hook has Claude start publishing it at once. A background job drafts the report and topic pages in a separate worktree, checks every source and runs the check, then Claude shows you the pages and asks before it commits to main, pushes or opens the pull request. You can also ask in plain words to add research you already have.
+There is no command to learn. Run Claude Code's own `/deep-research` as usual in your clone of this repository or your fork, and when it saves its report the plugin's hook has Claude start publishing it at once. A background job drafts the report and topic pages in a separate worktree, checks every source and runs the check, then Claude shows you the pages and asks before it commits, pushes or opens the pull request. You can also ask in plain words to add research you already have.
 
 Without the hook, the same skill works as a folder you ask in plain words:
 
