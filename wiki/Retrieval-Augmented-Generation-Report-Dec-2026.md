@@ -13,7 +13,7 @@
 
 ## Summary
 
-Retrieval cuts made-up answers sharply but doesn't stop them: in a 2021 study, human reviewers found a model without retrieval made things up in 68% of replies, against 8–10% for the two best retrieval setups, and on HaluEval 2.0 retrieval lowered the rate for every model and subject tested. A Stanford study of 2024 legal research tools built on RAG still found made-up answers on about 17% to 34% of questions, against 43% for GPT-4 on the same questions, mostly from weak retrieval, sources that don't apply and faulty reasoning. Chroma's 2025 tests found models did worse as input grew and much better on a short excerpt of the relevant text than on a full prompt of about 113,000 tokens, but Chroma sells a vector database and this is the only checked evidence on long context versus retrieval. Quality is usually scored with the Ragas metrics, whose agreement with people is self-reported on a 50-page set. All the numbers are from 2021–2025, the run checked nothing on chunking, reranking, product use in 2026, agents and MCP, newer variants or security, and both claims it rejected partly match what their papers say.
+Retrieval cuts made-up answers sharply but doesn't stop them: in a 2021 study, human reviewers found a model without retrieval made things up in 68% of replies, against 8–10% for the two best retrieval setups, and on HaluEval 2.0 retrieval lowered the macro hallucination rate for every model and subject tested. A Stanford study of 2024 legal research tools built on RAG still found made-up answers on about 17% to 34% of questions, against 43% for GPT-4 on the same questions, mostly from weak retrieval, sources that don't apply and faulty reasoning. Chroma's 2025 tests found models did worse as input grew and much better on a short excerpt of the relevant text than on a full prompt of about 113,000 tokens, but Chroma sells a vector database and this is the only checked evidence on long context versus retrieval. Ragas defines model-judged quality metrics such as faithfulness, and NVIDIA's NeMo uses them, but their agreement with people is self-reported on a 50-page set. All the numbers are from 2021–2025, the run checked nothing on chunking, reranking, product use in 2026, agents and MCP, newer variants or security, and both claims it rejected partly match what their papers say.
 
 ## Report
 
@@ -116,18 +116,18 @@ Every source in the table was opened. The eleven arXiv papers were downloaded as
 
 **Wording that doesn't match a source:**
 
-- **"With 5 retrieved documents, that fell to about 8–10%":** only the two best models reach that (FiD-RAG 7.9%, RAG-Sequence 9.6%). The other 5-document models in Table 3 range from 15.6% to 21.0%. The paper's sample is 100 responses per model.
+- **"With 5 retrieved documents, that fell to about 8–10%":** only the two best models reach that (FiD-RAG 7.9%, RAG-Sequence 9.6%). The other 5-document models in Table 3 range from 15.6% to 21.0%. The paper says it annotated "100 model responses".
 - **Legal chatbot baseline:** the paper also ran GPT-4 on the same questions, and it hallucinated on 43% of them (Figure 4). The report uses only the 58–82% from the earlier study, so a matched comparison exists that it doesn't mention.
 - **17% to 34%:** the paper says 17% to 33%; the 34% for Westlaw is from the HAI article.
 - **Thomson Reuters disputed the method:** not on either linked page. The workflow states it with no source, and nobody opened one.
 - **Casey example:** the paper ran it as a test before building the benchmark, so it isn't counted in the results. It still shows the error happened.
 - **Lewis et al. coined the term:** the RAG and REALM papers don't say so. The NVIDIA explainer does, and it is listed only as a lead.
 - **Chroma:** the page says not every model ran in every experiment, so "every model" is only stated for some tests. The focused prompts come from "the originally labeled dataset and manual adjustments", which the report calls "picked by hand".
-- **"Ragas is the usual framework":** neither the Ragas paper nor the NVIDIA page says that; it is the report's own wording. Context recall and precision come from the NVIDIA page, not the Ragas paper.
+- **"Ragas is the usual framework":** neither the Ragas paper nor the NVIDIA page says that; it is the report's own wording. The context recall and precision definitions were checked against the NVIDIA page.
 
 **Rejected claims that partly match the papers:**
 
-- **">60%" (Shuster et al.):** the abstract says "We show through automatic and human evaluations that" models without retrieval hallucinate, "whereas our best models … reducing hallucinated responses by over 60%". Hallucination is only measured by people (Table 3), where 68.2% to 7.9% is a cut of nearly 90%. The paper does say what the rejected claim says; the 0-3 vote may rest on "both automatic and human", but the workflow gives no reason.
+- **">60%" (Shuster et al.):** the abstract says "We show through automatic and human evaluations that" models without retrieval hallucinate, "whereas our best models … reducing hallucinated responses by over 60%". The hallucination rates are in Table 3, a human evaluation on Wizard of Wikipedia, where 68.2% to 7.9% is a cut of nearly 90%; the automatic metrics the paper reports are overlap scores such as Knowledge F1 and Rare F1. The paper does say what the rejected claim says; the 0-3 vote may rest on "both automatic and human", but the workflow gives no reason.
 - **Finance and top-2 (HaluEval 2.0):** finance had the smallest MaHR drop for only 2 of 5 models (both Llama 2-Chat); ChatGPT's smallest was science and both Vicuna models' was education. ChatGPT's finance MiHR did rise from 13.55 to 15.25. The paper says ChatGPT and Llama 2-Chat "mostly produce less hallucinations in top-2 retrieval", but Figure 6 covers only those two models. So part of the claim is in the paper and the "most models" parts aren't.
 
 **Leads that weren't checked by the run.** Each one was opened for this review:

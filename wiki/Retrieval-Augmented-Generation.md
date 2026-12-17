@@ -6,7 +6,7 @@ Retrieval-augmented generation (RAG) gives a model relevant documents at answer 
 - Retrieval cuts made-up answers but doesn't stop them: in a 2021 study the best retrieval models fell to 8–10% from 68% without retrieval, and 2024 legal RAG tools still made things up on about 17% to 34% of questions, against 43% for GPT-4 on the same questions. ([Dec 2026 report](Retrieval-Augmented-Generation-Report-Dec-2026.md))
 - Known failures: retrieval misses the right source, finds sources that don't apply or are outdated, the model reasons wrongly over good sources or accepts a false premise, and more retrieved documents can raise errors. ([Dec 2026 report](Retrieval-Augmented-Generation-Report-Dec-2026.md))
 - Chroma's 2025 tests found models did worse as input grew and much better on a short excerpt of the relevant text than on a ~113,000-token prompt. It is the only checked evidence on long context versus retrieval, and Chroma sells a vector database. ([Dec 2026 report](Retrieval-Augmented-Generation-Report-Dec-2026.md))
-- Quality is commonly scored with the Ragas metrics (faithfulness, answer relevance, context relevance, plus context recall and precision), judged by a model; agreement with people is self-reported on a 50-page set. ([Dec 2026 report](Retrieval-Augmented-Generation-Report-Dec-2026.md))
+- Ragas defines model-judged quality metrics (faithfulness, answer relevance, context relevance), and NVIDIA's NeMo uses them alongside context recall and precision for retrieval; Ragas's agreement with people is self-reported on a 50-page set. ([Dec 2026 report](Retrieval-Augmented-Generation-Report-Dec-2026.md))
 
 ## Open questions
 
