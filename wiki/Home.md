@@ -7,6 +7,7 @@ A wiki of research on AI: tools, models, agents and methods. Each topic page sum
 - [AI Code Review](AI-Code-Review.md)
 - [AI Coding Agents](AI-Coding-Agents.md)
 - [AI Interpretability](AI-Interpretability.md)
+- [Bot Traffic](Bot-Traffic.md)
 - [Computer Use Agents](Computer-Use-Agents.md)
 - [Context Engineering](Context-Engineering.md)
 - [Fine-Tuning](Fine-Tuning.md)
