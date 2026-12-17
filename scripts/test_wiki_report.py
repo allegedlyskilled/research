@@ -264,7 +264,8 @@ class HookTest(unittest.TestCase):
         out = self.hook()
         self.assertEqual(out["decision"], "block")
         for part in ("Vector search.md", "without asking first", "background job", "git worktree",
-                     "Claude Code /deep-research", "`question` field", "ask before committing to main, pushing"):
+                     "Claude Code /deep-research", "`question` field", "renames its branch after the report",
+                     "commits the pages there once the check passes", "never amends", "without pushing","ask before pushing", "CONTRIBUTING", "ask which"):
             self.assertIn(part, out["reason"])
         self.assertIsNone(self.hook())
 
@@ -273,6 +274,8 @@ class HookTest(unittest.TestCase):
         draft = Path(self.tmp.name) / "draft"
         self.git("worktree", "add", "-q", "-b", "draft", str(draft))
         (draft / "wiki" / "Home.md").write_text(HOME + "\n[broken](Nope.md)\n")
+        self.assertIsNone(self.hook())
+        self.git("-C", str(draft), "commit", "-qam", "Draft")
         self.assertIsNone(self.hook())
 
     def test_offers_after_deep_research_started_by_the_skill_tool(self):

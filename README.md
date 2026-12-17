@@ -21,7 +21,7 @@ Or let Claude Code do it. Install the plugin:
 /plugin install research@allegedlyskilled
 ```
 
-There is no command to learn. Run Claude Code's own `/deep-research` as usual in your clone of this repository or your fork, and when it saves its report the plugin's hook has Claude start publishing it at once. A background job drafts the report and topic pages in a separate worktree, checks every source and runs the check, then Claude shows you the pages and asks before it commits, pushes or opens the pull request. You can also ask in plain words to add research you already have.
+There is no command to learn. Run Claude Code's own `/deep-research` as usual in your clone of this repository or your fork, and when it saves its report the plugin's hook has Claude start publishing it at once. A background job drafts the report and topic pages in a separate worktree, checks every source, runs the check and commits the pages on a branch named after the report. Then Claude shows you the pages and asks before it pushes anything. It publishes the way you or your workspace's instructions say, as a pull request or a push to the default branch, and asks which if nothing says. You can also ask in plain words to add research you already have.
 
 Without the hook, the same skill works as a folder you ask in plain words:
 

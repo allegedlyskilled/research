@@ -39,7 +39,7 @@ Install the plugin, then run `/deep-research` in your clone of the fork, or ask 
 /plugin install research@allegedlyskilled
 ```
 
-Claude drafts the pages in a separate worktree, opens every source, runs the check, and asks you before it commits, pushes or opens the pull request.
+Claude drafts the pages in a separate worktree, opens every source, runs the check and commits the pages on a branch named after the report. It asks you before it pushes the branch to your fork and opens the pull request.
 
 ## Adding a report
 

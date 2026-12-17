@@ -5,8 +5,8 @@ When /deep-research starts (typed, or the Skill tool) in a repository with a
 research wiki, it notes the session. At
 Stop, if that research has saved a report under reports/, or the deep-research
 workflow has reported its output file in the transcript, it sends the agent
-back once to start drafting it for the wiki in a separate worktree, asking the
-user before anything is committed to main or pushed.
+back once to start drafting it for the wiki in a separate worktree, committed
+on its own branch, asking the user before anything is pushed.
 
 Otherwise, at Stop, it checks the research wiki pages the agent changed: only in
 a repository with a research wiki (wiki/Home.md with a Topics section) and only
@@ -142,9 +142,12 @@ def main():
                      "worktree on its own branch (not this checkout), writes the report and topic pages with "
                      "`wiki_report.py report` (tool `Claude Code /deep-research`, model your exact model ID, prompt "
                      "from the output's `question` field, or the user's /deep-research question if it has none), "
-                     "opens and checks every source, updates the topic page and runs `wiki_report.py check`. When it "
-                     "is done, show the user the pages and ask before committing to main, pushing or opening a pull "
-                     "request: the wiki is public.")
+                     "opens and checks every source, updates the topic page, runs `wiki_report.py check`, renames "
+                     "its branch after the report and commits the pages there once the check passes, as one commit "
+                     "that it never amends, without pushing. When it is done, "
+                     "show the user the pages and ask before pushing anything: the wiki is public. Publish the way "
+                     "the user or the workspace's instructions (CLAUDE.md, CONTRIBUTING) say, such as a pull request "
+                     "or a push to the default branch; if nothing says, ask which. Then remove the worktree.")
         return
     repo = repo_root(event)
     if not repo or not is_research_wiki(repo) or not wiki_changed(repo):
