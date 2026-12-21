@@ -300,6 +300,53 @@ class HookTest(unittest.TestCase):
         self.assertIn("wf.output", out["reason"])
         self.assertIsNone(self.hook(transcript_path=str(transcript)))
 
+    def finish_workflows(self, *names):
+        out = []
+        for name in names:
+            path = Path(self.tmp.name) / f"{name}.output"
+            path.write_text("{}")
+            out.append(json.dumps({"type": "user", "message": {"role": "user", "content": (
+                f"<task-notification>\n<output-file>{path}</output-file>\n<status>completed</status>\n"
+                "<summary>Dynamic workflow \"Deep research harness\" completed</summary>\n</task-notification>")}}) + "\n")
+        transcript = Path(self.tmp.name) / "t.jsonl"
+        with open(transcript, "a") as f:
+            f.writelines(out)
+        return str(transcript)
+
+    def test_overlapping_deep_research_runs_each_start_a_draft(self):
+        self.make_wiki()
+        for _ in range(2):
+            self.hook(hook_event_name="UserPromptExpansion", command_name="deep-research")
+        self.assertIn("a.output", self.hook(transcript_path=self.finish_workflows("a"))["reason"])
+        transcript = self.finish_workflows("b")
+        reason = self.hook(transcript_path=transcript)["reason"]
+        self.assertIn("b.output", reason)
+        self.assertNotIn("a.output", reason)
+        self.assertIsNone(self.hook(transcript_path=transcript))
+
+    def test_runs_that_finish_together_are_named_together(self):
+        self.make_wiki()
+        self.hook(hook_event_name="UserPromptExpansion", command_name="deep-research")
+        transcript = self.finish_workflows("a", "b")
+        reason = self.hook(transcript_path=transcript)["reason"]
+        for part in ("a.output", "b.output", "its own background job"):
+            self.assertIn(part, reason)
+        self.assertIsNone(self.hook(transcript_path=transcript))
+
+    def test_a_run_that_finishes_as_the_next_one_starts_still_counts(self):
+        self.make_wiki()
+        self.hook(hook_event_name="UserPromptExpansion", command_name="deep-research")
+        transcript = self.finish_workflows("a")
+        self.hook(hook_event_name="UserPromptExpansion", command_name="deep-research", transcript_path=transcript)
+        self.assertIn("a.output", self.hook(transcript_path=transcript)["reason"])
+
+    def test_results_from_before_the_first_start_stay_quiet(self):
+        self.make_wiki()
+        transcript = self.finish_workflows("old")
+        self.assertIsNone(self.hook(transcript_path=transcript))
+        self.hook(hook_event_name="UserPromptExpansion", command_name="deep-research", transcript_path=transcript)
+        self.assertIsNone(self.hook(transcript_path=transcript))
+
     def test_ignores_agents_that_only_mention_deep_research(self):
         transcript = Path(self.tmp.name) / "t.jsonl"
         notes = [("a1", 'Agent "Check deep-research start marker" finished'),

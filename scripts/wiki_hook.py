@@ -2,11 +2,11 @@
 """Hooks for the research wiki.
 
 When /deep-research starts (typed, or the Skill tool) in a repository with a
-research wiki, it notes the session. At
-Stop, if that research has saved a report under reports/, or the deep-research
-workflow has reported its output file in the transcript, it sends the agent
-back once to start drafting it for the wiki in a separate worktree, committed
-on its own branch, asking the user before anything is pushed.
+research wiki, it notes the session. At Stop, if that research has saved a
+report under reports/, or the deep-research workflow has reported its output
+file in the transcript, it sends the agent back once per result to start
+drafting it for the wiki in a separate worktree, committed on its own branch,
+asking the user before anything is pushed. Runs may overlap.
 
 Otherwise, at Stop, it checks the research wiki pages the agent changed: only in
 a repository with a research wiki (wiki/Home.md with a Topics section) and only
@@ -101,17 +101,37 @@ def workflow_outputs(event):
     return [pathlib.Path(p) for p in found]
 
 
-def new_report(event):
-    mark = marker(event)
+def handled(event):
+    # Workflow outputs already raised or older than the session's first run. It outlives the marker because runs overlap.
+    return marker(event).with_suffix(".handled")
+
+
+def note_start(event):
+    STATE.mkdir(parents=True, exist_ok=True)
+    marker(event).write_text(event.get("cwd") or os.getcwd())
+    if not handled(event).is_file():
+        handled(event).write_text("".join(f"{p}\n" for p in workflow_outputs(event)))
+
+
+def new_reports(event):
+    mark, done = marker(event), handled(event)
+    if done.is_file():
+        seen = done.read_text().splitlines()
+        found = [p for p in dict.fromkeys(workflow_outputs(event)) if str(p) not in seen and p.is_file()]
+        if found:
+            with open(done, "a") as f:
+                f.writelines(f"{p}\n" for p in found)
+            mark.unlink(missing_ok=True)
+            return found
     if not mark.is_file():
-        return None
+        return []
     since = mark.stat().st_mtime
     reports = pathlib.Path(mark.read_text().strip() or ".") / "reports"
-    found = [p for p in [*reports.glob("*.md"), *workflow_outputs(event)] if p.is_file() and p.stat().st_mtime >= since]
+    found = [p for p in reports.glob("*.md") if p.is_file() and p.stat().st_mtime >= since]
     if not found:
-        return None
+        return []
     mark.unlink()
-    return max(found, key=lambda p: p.stat().st_mtime)
+    return [max(found, key=lambda p: p.stat().st_mtime)]
 
 
 def reply(event, msg):
@@ -129,15 +149,16 @@ def main():
     if event.get("hook_event_name") in ("UserPromptExpansion", "PreToolUse"):
         repo = repo_root(event)
         if is_deep_research(event) and repo and is_research_wiki(repo):
-            STATE.mkdir(parents=True, exist_ok=True)
-            marker(event).write_text(event.get("cwd") or os.getcwd())
+            note_start(event)
         return
     if event.get("status") in ("aborted", "error"):
         return
-    report = new_report(event)
-    if report:
+    reports = new_reports(event)
+    if reports:
+        each = "Do this for each one, in its own background job. " if len(reports) > 1 else ""
         # Drafting in another worktree keeps wiki/ here clean, so the check below doesn't block every stop meanwhile.
-        reply(event, f"/deep-research saved its result to {report}. Start publishing it to the research wiki now, "
+        reply(event, f"/deep-research saved its result to {' and '.join(map(str, reports))}. {each}"
+                     "Start publishing it to the research wiki now, "
                      "without asking first: load the research skill and start a background job that, in a new git "
                      "worktree on its own branch (not this checkout), writes the report and topic pages with "
                      "`wiki_report.py report` (tool `Claude Code /deep-research`, model your exact model ID, prompt "
