@@ -1,4 +1,4 @@
-# research
+# <img src=".claude-plugin/icon.svg" alt="" width="48" align="absmiddle"> research
 
 A wiki of research on AI: tools, models, agents and methods. **[Read the wiki →](https://github.com/allegedlyskilled/research/wiki)**
 
