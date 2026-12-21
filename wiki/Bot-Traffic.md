@@ -10,7 +10,8 @@ Bot Traffic covers automated traffic on the web: how much of it comes from bots,
 
 ## Open questions
 
-- How much do AI crawlers actually cost site owners in bandwidth, compute and origin load, and how far do bots distort web analytics and ad measurement?- What licensing deals between AI companies and publishers exist, what are they worth, and do they make up for lost referral traffic?
+- How much do AI crawlers actually cost site owners in bandwidth, compute and origin load, and how far do bots distort web analytics and ad measurement?
+- What licensing deals between AI companies and publishers exist, what are they worth, and do they make up for lost referral traffic?
 - Will pay per crawl (or Pay Per Use) and Web Bot Auth spread beyond Cloudflare, through IETF standardisation or uptake by other CDNs and AI operators, and how many crawlers actually pay?
 - What policy or legal frameworks (copyright, the EU AI Act's opt-out provisions, robots.txt enforceability) will decide whether AI crawlers need permission or must pay, and who decides which user-directed agents count as legitimate?
 
