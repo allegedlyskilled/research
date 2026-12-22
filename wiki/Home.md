@@ -2,6 +2,7 @@ A wiki of research on AI: tools, models, agents and methods. Each topic page sum
 
 ## Topics
 
+- [Agent Autonomy](Agent-Autonomy.md)
 - [Agent Evals](Agent-Evals.md)
 - [Agent Skills](Agent-Skills.md)
 - [AI Benchmarks](AI-Benchmarks.md)
